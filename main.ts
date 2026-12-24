@@ -29,16 +29,18 @@ const SOL = 1_000_000_000n;
 // found only 5 trades, which fails the 20-coin guardrail outright. The
 // equal-weight baseline, for scale, makes just 5 fills all window because
 // it never sells and its five slots stay blocked, net -0.019 SOL. So slot
-// recycling is real, and the missing piece was the exit shape: capping
-// winners at +35% to +50% while a third of trades win throws away the
-// right tail. A coin that runs from a few SOL of reserve toward graduation
-// can multiply several times over; one of those has to pay for a string of
-// small stopped losses, or the maths never works. Entry is back to strong
-// one-sided flow, exits below now let a winner run.
-const MIN_REAL_RESERVE = 2_000_000_000n; // 2 SOL already in the curve
-const MAX_REAL_RESERVE = 60_000_000_000n; // past this the easy move is gone
-const MIN_CAP = 20_000_000n; // cap under 0.02 SOL is not worth the fees
-const TARGET_STAKE = 50_000_000n; // 0.05 SOL when the cap allows it
+// recycling is real. Later measured variants on the same dev window:
+// entering at 2 to 60 SOL reserve with 0.05 stake and +60% take profit
+// lost 0.055 SOL over 36 trips; concentrating in 3 positions at 0.08 stake
+// with +100% take profit lost 0.110 over 36. Entering earlier and smaller,
+// 0.8 to 8 SOL reserve at 0.03 stake with the tighter exits below, lost
+// 0.011 over 25 trips with guardrails met. That is the config kept: every
+// variant lost money on dev, so the smallest measured bleed with the
+// guardrails cleared wins, not the most exciting story.
+const MIN_REAL_RESERVE = 800_000_000n; // enter earlier, 0.8 SOL already in the curve
+const MAX_REAL_RESERVE = 8_000_000_000n; // and only while still small, under 8 SOL
+const MIN_CAP = 12_000_000n; // cap under 0.012 SOL cannot clear the 0.01 round-trip guardrail
+const TARGET_STAKE = 30_000_000n; // 0.03 SOL when the cap allows it
 const MAX_AGE_SLOTS = 2000; // young curves only
 const FLOW_WINDOW = 300; // slots of trade flow we judge momentum on
 const PEAK_WINDOW = 1500; // slots we look back to spot an already-crashed coin
@@ -51,21 +53,18 @@ const MIN_PULLBACK_RATIO = 0.6; // under 60% of recent peak: already crashed, sk
 const BUY_SLIPPAGE_BPS = 800;
 
 // Exit rules, as fractions of entry price. Letting winners run uncapped
-// (run four) collapsed the win rate to 14%: most +40% coins came back.
-// Banking at +35% (run three shape) threw the tail away. The compromise
-// banks +60%, trails from +30% with a 20% give-back, and keeps losses
-// small and fast, because a stalled coin also blocks a slot the next
-// candidate needs. Stake was cut to 0.05 at the same time: every variant
-// lost roughly 7% per trade on dev, so position size, not cleverness, is
-// what sets how much a bad window costs, while 0.05 still leaves a runner
-// worth having.
-const TAKE_PROFIT = 1.6; // sell everything at +60%
-const STOP_LOSS = 0.8; // sell everything at -20%
-const TRAIL_ARM = 1.3; // trailing exit arms once up 30%
-const TRAIL_DROP = 0.8; // then sell if price falls 20% from its peak
-const SOFT_TIME_SLOTS = 800; // held this long without +5%: out
+// collapsed the win rate to 14% in one variant: most +40% coins came back.
+// Banking +40%, trailing from +20% with a 15% give-back, stopping at -18%
+// and forcing every position out by 1200 slots keeps losses small and
+// frees the slot for the next candidate, which is where the measured
+// improvement came from.
+const TAKE_PROFIT = 1.4; // sell everything at +40%
+const STOP_LOSS = 0.82; // sell everything at -18%
+const TRAIL_ARM = 1.2; // trailing exit arms once up 20%
+const TRAIL_DROP = 0.85; // then sell if price falls 15% from its peak
+const SOFT_TIME_SLOTS = 1200; // time stop at 1200 slots
 const SOFT_TIME_MIN_GAIN = 1.05;
-const HARD_TIME_SLOTS = 2500; // held this long at all: out
+const HARD_TIME_SLOTS = 1200; // held this long at all: out
 const FADE_WINDOW = 200; // recent slots for the momentum fade check
 const FADE_SELL_RATIO = 1.2; // sells 1.2x buys while we are not well up
 
